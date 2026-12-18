@@ -1,6 +1,6 @@
 import React, {useEffect,useRef,useState} from 'react'
-import {X, Star, Trash2, Paperclip, FileText, Download, Check, CalendarDays, Clock3, Plus, ArrowUp} from 'lucide-react'
-import { shift } from './data'
+import {X, Star, Trash2, Paperclip, FileText, Download, Check, CalendarDays, Calendar1, CalendarOff, Clock3, Sunrise, Sun, Sunset, Plus, ArrowUp} from 'lucide-react'
+import { format, shift } from './data'
 import { Voice } from './Voice'
 
 export function Modal({children, close, wide=false, label='Диалог'}) {
@@ -20,25 +20,65 @@ export function Modal({children, close, wide=false, label='Диалог'}) {
   </dialog>
 }
 
-export function Quick({defaults,edit,save,notify,busy}) {
+const timeChoices = [
+  ['Утром', '09:00', Sunrise],
+  ['Днём', '14:00', Sun],
+  ['Вечером', '19:00', Sunset],
+  ['Любое время', null, Clock3]
+]
+
+function Schedule({task,today,baseDay,update,disabled}) {
+  const tomorrow = shift(today,1)
+  const dates = [['Сегодня',today,CalendarDays],['Завтра',tomorrow,Calendar1]]
+  if (!baseDay) dates.push(['Без даты',null,CalendarOff])
+  else if (baseDay!==today && baseDay!==tomorrow) {
+    dates.push([format(baseDay,{day:'numeric',month:'short'}),baseDay,CalendarDays])
+  }
+  return <div className="shortcuts">
+    <div role="group" aria-label="Быстрый выбор даты" className="date-choices">
+      {dates.map(([label,day,Icon])=>
+        <button key={label} type="button" disabled={disabled} aria-pressed={task.due===day}
+          onClick={()=>update(day ? {due:day} : {due:null,at_time:null})}>
+          <Icon/>{label}
+        </button>)}
+    </div>
+    <div role="group" aria-label="Быстрый выбор времени" className="time-choices">
+      {timeChoices.map(([label,time,Icon])=>
+        <button key={label} type="button" disabled={disabled} aria-pressed={task.at_time===time}
+          title={time ? label + ' · ' + time : 'Убрать время'}
+          onClick={()=>update({at_time:time,...(time && !task.due && {due:today})})}>
+          <Icon/><span>{label}</span>{time && <small>{time}</small>}
+        </button>)}
+    </div>
+  </div>
+}
+
+export function Quick({defaults,today,edit,save,notify,busy}) {
   const [title,setTitle] = useState('')
+  const [schedule,setSchedule] = useState({})
   const [speaking,setSpeaking] = useState(false)
   const [hover,setHover] = useState(false)
   const node = useRef()
-  const task = {...defaults,title}
-  const open = (files=[]) => {if (!speaking) edit(task,files,()=>setTitle(''))}
+  const task = {...defaults,...schedule,title}
+  useEffect(()=>{setSchedule(prev=>({at_time:prev.at_time ?? null}))},[defaults.due])
+  function reset() {setTitle('');setSchedule({})}
+  function setChoice(fields) {
+    setSchedule(prev=>({...prev,...fields}))
+    node.current?.focus({preventScroll:true})
+  }
+  const open = (files=[]) => {if (!speaking) edit(task,files,reset)}
   async function send(e) {
     e.preventDefault()
     if (speaking) return
     if (!title.trim()) return open()
-    if (await save(task)) {setTitle('');node.current?.focus()}
+    if (await save(task)) {reset();node.current?.focus()}
   }
   return <form className={'quick'+(hover?' drop':'')} onSubmit={send}
       onDragOver={e=>{e.preventDefault();setHover(true)}} onDragLeave={()=>setHover(false)}
       onDrop={e=>{e.preventDefault();setHover(false);open([...e.dataTransfer.files])}}>
     <button className="icon add" type="button" title="Новая задача с деталями" aria-label="Новая задача" onClick={()=>open()}><Plus/></button>
-    <input id="quick" ref={node} maxLength={300} autoComplete="off" placeholder={speaking?'Слушаю…':'Добавить задачу…'} readOnly={speaking} value={title}
-      onChange={e=>setTitle(e.target.value)} onKeyDown={e=>{if (e.key==='Escape') {setTitle('');node.current.blur()}}}/>
+    <input id="quick" ref={node} maxLength={300} autoComplete="off" placeholder={speaking?'Слушаю…':'Добавить задачу…'} readOnly={speaking||busy} value={title}
+      onChange={e=>setTitle(e.target.value)} onKeyDown={e=>{if (e.key==='Escape') {reset();node.current.blur()}}}/>
     <button type="button" className="icon" onClick={()=>open()} aria-label="Выбрать дату и время" title="Дата и время"><CalendarDays/></button>
     <label className="icon attach" title="Прикрепить файлы"><Paperclip/>
       <input type="file" multiple aria-label="Прикрепить файлы" onChange={e=>{if(e.target.files.length) open([...e.target.files]);e.target.value=''}}/>
@@ -46,6 +86,7 @@ export function Quick({defaults,edit,save,notify,busy}) {
     <span className="divider"/>
     <Voice title={title} change={text=>{setTitle(text);node.current?.focus()}} notify={notify} pending={setSpeaking}/>
     {!speaking && title.trim() && <button className="send" disabled={busy} aria-label="Добавить" title="Добавить (Enter)"><ArrowUp/></button>}
+    <Schedule task={task} today={today} baseDay={defaults.due} update={setChoice} disabled={busy}/>
   </form>
 }
 
@@ -100,11 +141,7 @@ export function Editor({initial,files,lists,today,close,save,remove,busy}) {
       <label><span><CalendarDays/>Дата</span><input aria-label="Дата" type="date" value={task.due||''} onChange={e=>update({due:e.target.value||null,...(!e.target.value && {at_time:null})})}/></label>
       <label><span><Clock3/>Время</span><input aria-label="Время" type="time" value={task.at_time||''} onChange={e=>update({due:task.due||today,at_time:e.target.value||null})}/></label>
     </div>
-    <div className="shortcuts">
-      <button type="button" onClick={()=>update({due:today})}>Сегодня</button>
-      <button type="button" onClick={()=>update({due:shift(today,1)})}>Завтра</button>
-      <button type="button" onClick={()=>update({due:null,at_time:null})}>Без даты</button>
-    </div>
+    <Schedule task={task} today={today} update={update} disabled={busy}/>
     <div className="inline">
       <select aria-label="Список задач" value={task.list_id||''} onChange={e=>update({list_id:e.target.value||null})}>
         <option value="">Без списка</option>

@@ -259,7 +259,7 @@ function App() {
             <Picker label="Сортировка" Icon={ArrowDownWideNarrow} items={sortOptions} index={sort} choose={setSort} opened={picker==='Сортировка'} setOpen={setPicker}/>
           </div>
         </div>
-        {win!=='done' && <Quick {...{defaults,edit,save,notify,busy}}/>}
+        {win!=='done' && <Quick {...{defaults,today,edit,save,notify,busy}}/>}
         {(!!filter || !!sort) && <div className="chips">
           {!!filter && <button onClick={()=>setFilter(0)}>{filterOptions[filter]}<X/></button>}
           {!!sort && <button onClick={()=>setSort(0)}>{sortOptions[sort]}<X/></button>}
