@@ -1,0 +1,15 @@
+{
+  "id": "/",
+  "name": "Ритм — мои задачи",
+  "short_name": "Ритм",
+  "lang": "ru",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#f7f8f6",
+  "icons": [
+    {"src":"/icon-192.png","type":"image/png","sizes":"192x192"},
+    {"src":"/icon-512.png","type":"image/png","sizes":"512x512"},
+    {"src":"/maskable.png","type":"image/png","sizes":"512x512","purpose":"maskable"}
+  ]
+}

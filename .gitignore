@@ -1,0 +1,11 @@
+.env
+**/node_modules/
+**/dist/
+**/__pycache__/
+**/.pytest_cache/
+.venv/
+.checks/
+tests/*.png
+ritm.zip
+*.pyc
+*.log

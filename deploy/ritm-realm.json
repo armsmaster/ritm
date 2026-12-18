@@ -1,0 +1,43 @@
+{
+  "realm": "ritm",
+  "enabled": true,
+  "sslRequired": "none",
+  "loginTheme": "ritm",
+  "registrationAllowed": false,
+  "resetPasswordAllowed": false,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "bruteForceProtected": true,
+  "failureFactor": 5,
+  "passwordPolicy": "length(10)",
+  "internationalizationEnabled": true,
+  "supportedLocales": ["ru"],
+  "defaultLocale": "ru",
+  "clients": [
+    {
+      "clientId": "ritm-web",
+      "secret": "${OIDC_SECRET}",
+      "publicClient": false,
+      "redirectUris": ["${PUBLIC_URL}/api/auth/callback"],
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "attributes": {"pkce.code.challenge.method": "S256"}
+    },
+    {
+      "clientId": "ritm-accounts",
+      "secret": "${SERVICE_SECRET}",
+      "publicClient": false,
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false
+    }
+  ],
+  "users": [
+    {
+      "username": "service-account-ritm-accounts",
+      "enabled": true,
+      "serviceAccountClientId": "ritm-accounts",
+      "clientRoles": {"realm-management": ["manage-users", "view-users"]}
+    }
+  ]
+}

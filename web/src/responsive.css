@@ -1,0 +1,127 @@
+@media (min-width:801px) {
+  .collapsed aside {display:none}
+  .collapsed .workspace {margin-left:0}
+  .collapsed .expand {display:flex; position:fixed; left:10px; top:32px; z-index:3}
+}
+@media (max-height:850px) {
+  aside {padding-top:20px; padding-bottom:16px}
+  .brand {margin-bottom:18px}
+  .searchbtn {margin-bottom:13px}
+  nav>button {height:39px}
+  .listlink {height:36px}
+  .listshead {margin-top:16px; padding-top:12px}
+  .bottom {padding-top:20px}
+  .profile {margin-top:6px; padding-top:12px}
+}
+@media (min-width:801px) and (max-width:1080px) {
+  :root {--sidebar:220px}
+  aside {padding-inline:13px}
+  .workspace {padding-inline:30px}
+  .meta {gap:14px}
+  .star {margin-left:0}
+  .category {width:94px}
+  .tasktext {font-size:15px}
+  .task {gap:8px}
+  .intro {max-width:80%}
+  .toolbar {margin:20px 0}
+  .tool,.toggle button {font-size:13px; padding:0 10px}
+  .hero {height:168px}
+  .hero .landscape {width:110%; left:-4%}
+  .progressline {flex-direction:column-reverse;align-items:start;gap:6px; margin-top:17px}
+}
+@media (hover:none) {
+  .listlink .more {opacity:1}
+}
+@media (max-width:800px) {
+  .workspace {margin:0; padding:0 24px calc(42px + env(safe-area-inset-bottom))}
+  aside {width:min(305px,85vw); transform:translateX(-100%); visibility:hidden; padding-top:calc(24px + env(safe-area-inset-top)); padding-bottom:calc(24px + env(safe-area-inset-bottom))}
+  .mobile-open aside {transform:none;visibility:visible}
+  .scrim {position:fixed;inset:0;z-index:4}
+  body:has(.mobile-open) {overflow:hidden}
+  .mobilebar {display:flex; min-height:74px; gap:12px; padding-top:env(safe-area-inset-top)}
+  .mobilebar .logo {margin-right:auto; font-size:23px; gap:8px}
+  .mobilebar img {width:30px; height:30px}
+  .mobilebar .icon:first-child {margin-left:-6px}
+  .mobilebar .icon {color:#4e605a}
+  .mobilebar .signin {background:var(--tint); border-radius:10px; padding:9px 14px}
+  .mobilebar .avatar {width:35px; height:35px}
+  .hero {height:168px}
+  .toolbar {margin:20px 0}
+  .listlink .more {opacity:1}
+  .cell {min-height:76px}
+  .task {gap:10px}
+  .meta {gap:12px}
+  .category {width:93px}
+  .star {margin-left:0}
+}
+@media (max-width:630px) {
+  .workspace {padding-inline:16px}
+  .mobilebar {gap:9px; min-height:66px}
+  .hero {height:152px; border-radius:18px; padding:0 20px}
+  .hero .landscape {width:130%; left:-23%}
+  .hero:after {position:absolute; content:''; inset:0; background:linear-gradient(90deg,#e0f1e9 1%,#e0f1e9d9 30%,transparent 71%); z-index:-1}
+  .intro {max-width:80%}
+  h1 {font-size:30px}
+  .date {font-size:13px; margin-top:5px}
+  .progressline {margin-top:18px; flex-direction:column-reverse; align-items:start; gap:6px; font-size:12px}
+  .progress {width:115px; height:5px}
+  .toolbar {margin:18px 0 15px}
+  .toggle {border-radius:11px; padding:3px}
+  .toggle button {height:34px; padding:0 11px; font-size:13px; gap:6px; border-radius:9px}
+  .toggle svg {width:16px;height:16px}
+  .options {gap:3px; margin-right:0}
+  .tool {width:36px; padding:0; gap:1px}
+  .tool svg {width:19px; height:19px}
+  .tool span {display:none}
+  .quick {gap:1px; padding:7px; border-radius:14px}
+  .quick .icon {width:30px}
+  .quick .lucide {width:18px}
+  .quick .add .lucide {width:22px}
+  .quick input:not([type="file"]) {padding:0 4px}
+  .quick input::placeholder {font-size:14px}
+  .quick .divider {display:none}
+  .mic,.send {width:37px; height:37px; margin-left:4px; border-radius:11px}
+  .group {margin-top:22px}
+  .sectionheading {font-size:15px; margin-bottom:3px; gap:7px}
+  .row {padding:0; min-height:72px; gap:8px}
+  .task {flex-direction:column; align-items:start; justify-content:center; gap:6px; padding:12px 0}
+  .tasktext {font-size:15px; gap:7px; max-width:100%; line-height:1.35}
+  .check {width:30px}
+  .category {width:auto; max-width:120px}
+  .meta {gap:12px}
+  .meta:not(:has(.when,.tag)) {display:none}
+  .when {font-size:12px;gap:4px}
+  .when svg {width:13px; height:13px}
+  .tag {font-size:11px; padding:3px 7px; border-radius:6px; gap:5px}
+  .tag i {width:6px;height:6px}
+  .star {width:32px; height:42px}
+  .star svg {width:19px}
+  .sheet {padding:24px 18px}
+  .sheet .close {top:18px;right:12px}
+  h2 {font-size:21px}
+  .authbody {padding:25px}
+  .authpic {padding:24px}
+  .pwd input,.sheet input,.sheet textarea,.sheet select {font-size:16px}
+  .monthnav {gap:3px}
+  .monthnav h2 {font-size:17px}
+  .monthnav .icon {width:29px}
+  .monthnav .btn {padding:6px 9px; font-size:12px}
+  .cell {align-items:center; min-height:56px; padding:5px 0}
+  .events {flex-direction:row; justify-content:center; min-height:12px; font-size:10px}
+  .events span {padding:0; width:6px; height:6px; font-size:0; border-radius:50%; background:var(--accent)}
+  .toast {padding:12px 15px; bottom:16px}
+  .fields {gap:8px}
+  .fields input {padding-inline:7px}
+}
+@media (max-width:370px) {
+  .workspace {padding-inline:11px}
+  .toggle button {padding:0 8px}
+  .tool {width:31px}
+  .quick:has(.send) .add {display:none}
+  .quick input::placeholder {font-size:12px}
+  .monthnav h2 {font-size:15px}
+  .fields input {font-size:14px}
+}
+@media (prefers-reduced-motion:reduce) {
+  *,*::before,*::after {transition:none !important; animation:none !important}
+}

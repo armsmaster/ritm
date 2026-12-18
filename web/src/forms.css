@@ -1,0 +1,76 @@
+h2 {font-size:23px; line-height:1.35}
+h3 {font-size:17px}
+p {font-size:14px; line-height:1.56; color:#677471; margin:12px 0 16px}
+p.error {color:#b23632; padding:10px 14px; background:#fff4f1; border-radius:12px}
+body:has(dialog[open]) {overflow:hidden}
+dialog {padding:0; margin:auto; max-height:90dvh; max-width:94vw; border:none; border-radius:22px; color:inherit; box-shadow:0 20px 120px #102b2959}
+dialog::backdrop,.scrim {background:#0d282544; backdrop-filter:blur(3px)}
+.sheet {position:relative; width:min(500px,94vw); background:white; padding:30px; border-radius:22px; overflow-wrap:anywhere}
+.sheet.big {width:min(720px,94vw)}
+.sheet .close {position:absolute; right:20px; top:22px}
+.sheet h2 {margin:0 30px 22px 0}
+.sheet .toast {position:sticky; bottom:0; left:0; margin:10px auto 0; transform:none; max-width:100%}
+.foot {justify-content:flex-end; gap:10px; margin-top:26px}
+.foot .trash {margin-right:auto}
+.foot .trash:hover {color:#a02f29; background:#fbe5e3}
+.colors {gap:14px; margin-top:20px}
+.colors button {width:28px; height:28px; background:var(--accent); color:white; border-radius:50%}
+.find,.titleinput {border:1px solid #dce2df; border-radius:12px; padding:5px 10px; gap:4px; color:#677471}
+.find:focus-within,.titleinput:focus-within {border-color:#419e87; box-shadow:0 0 0 3px #13816b14}
+.titleinput input,.find input {color:var(--ink)}
+.titleinput input {font-weight:550}
+.titleinput .mic {width:34px; height:34px; border-radius:10px}
+.titleinput .mic svg {width:18px}
+.editor textarea {margin:14px 0 17px; line-height:1.5}
+.fields {display:grid; grid-template-columns:1.3fr 1fr; gap:14px}
+.fields label {min-width:0}
+.fields label span,.authbody label {font-size:14px; font-weight:550; gap:8px; margin-bottom:8px}
+.fields label span svg {width:17px; color:#73867f}
+.fields input {min-height:45px; padding:9px 11px}
+.shortcuts {margin:10px 0 19px; gap:8px}
+.shortcuts button,.clear-samples {color:var(--green); font-size:13px; background:#eff6f3; border-radius:7px; padding:6px 10px}
+.clear-samples {display:block; margin:20px auto 0; background:none}
+.inline {gap:12px; margin:12px 0 20px}
+.inline .btn {height:45px}
+.dropzone {border:1px dashed #cddad2; border-radius:12px; color:var(--green); gap:9px; padding:15px 13px; font-size:14px}
+.dropzone small {margin-left:auto; color:var(--muted)}
+.attachment {padding:10px; gap:12px; margin-bottom:9px; border-radius:12px; background:var(--pane); color:var(--green)}
+.attachment img {width:44px; height:44px; border-radius:9px; object-fit:cover}
+.attachment a:not(.icon) {flex:1; min-width:0; font-size:14px; font-weight:500}
+.attachment a span,.attachment small {display:block; white-space:nowrap; text-overflow:ellipsis; overflow:hidden}
+.attachment small {margin-top:4px; color:var(--muted)}
+.auth {min-height:100dvh; padding:28px 14px; display:flex; align-items:center; justify-content:center; flex-direction:column; background:#f3f7f4}
+.authbox {border:1px solid #e3eae6; border-radius:25px; width:min(440px,100%); box-shadow:0 12px 52px #1636290c; background:white; overflow:hidden}
+.authpic {height:125px; border-radius:0; padding:34px; display:flex; align-items:center}
+.authpic .landscape {width:122%; left:-14%}
+.authbody {padding:28px 34px 34px}
+.authbody h2 {margin-bottom:20px; font-size:26px}
+.authbody label {display:block; margin:14px 0}
+.authbody input {margin-top:8px; font-size:16px; font-weight:400}
+.authbody a:not(.btn),.authlink {font-size:14px}
+.pwd {display:block; position:relative}
+.pwd input {padding-right:46px}
+.pwd .icon {position:absolute; right:6px; bottom:6px}
+.authlink {display:block; text-align:center; margin-top:22px}
+.lineback {margin-top:22px; color:var(--muted); gap:8px; font-size:14px}
+.person {padding:20px 0; border-bottom:1px solid var(--line)}
+.person .buttons {gap:8px; margin-top:14px; flex-wrap:wrap}
+.buttons .btn {font-size:13px; padding:7px 12px; min-height:38px}
+.request {color:#b05f2c}
+.month {margin-top:26px}
+.monthnav {gap:6px}
+.monthnav h2 {margin-right:auto; font-size:20px}
+.monthnav .btn {font-size:13px; min-height:34px; padding:6px 11px}
+.grid {display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); margin:16px 0 23px; padding:1px; gap:1px; background:#e5ebe7; border-radius:14px; overflow:hidden}
+.weekday {background:#f7f9f7; text-align:center; font-weight:520; font-size:13px; padding:10px 0; color:#6b7a75}
+.cell {flex-direction:column; justify-content:flex-start; gap:4px; align-items:flex-start; padding:6px; min-height:95px; background:white}
+.cell:hover {background:#f7fbf7}
+.cell b {border-radius:50%; width:26px; height:26px; line-height:26px; font-size:13px; font-weight:530}
+.cell.outside {color:#afb9b6; background:#fafbfa}
+.cell.selected {box-shadow:inset 0 0 0 2px #4da68d; background:#edf9f2; border-radius:6px}
+.cell.today b {color:white; background:var(--green)}
+.events {flex-direction:column; align-items:flex-start; width:100%; gap:3px; font-size:12px}
+.events span {width:100%; padding:4px 5px; border-radius:5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; color:var(--fg); background:var(--bg); text-align:left}
+.events .finished {opacity:.58; text-decoration:line-through}
+details {margin:20px 0}
+summary {cursor:pointer; color:var(--muted)}

@@ -1,0 +1,151 @@
+import React, {useEffect,useRef,useState} from 'react'
+import {X, Star, Trash2, Paperclip, FileText, Download, Check, CalendarDays, Clock3, Plus, ArrowUp} from 'lucide-react'
+import { shift } from './data'
+import { Voice } from './Voice'
+
+export function Modal({children, close, wide=false, label='Диалог'}) {
+  const ref = useRef()
+  useEffect(()=>{
+    const node = ref.current
+    node.showModal()
+    node.querySelector('[data-focus]')?.focus()
+    return () => node.close()
+  },[])
+  return <dialog ref={ref} aria-label={label} onCancel={e=>{e.preventDefault();close()}}
+    onClick={e=>{if(e.target===ref.current) close()}}>
+    <div className={'sheet' + (wide?' big':'')}>
+      <button className="icon close" onClick={close} aria-label="Закрыть"><X/></button>
+      {children}
+    </div>
+  </dialog>
+}
+
+export function Quick({defaults,edit,save,notify,busy}) {
+  const [title,setTitle] = useState('')
+  const [speaking,setSpeaking] = useState(false)
+  const [hover,setHover] = useState(false)
+  const node = useRef()
+  const task = {...defaults,title}
+  const open = (files=[]) => {if (!speaking) edit(task,files,()=>setTitle(''))}
+  async function send(e) {
+    e.preventDefault()
+    if (speaking) return
+    if (!title.trim()) return open()
+    if (await save(task)) {setTitle('');node.current?.focus()}
+  }
+  return <form className={'quick'+(hover?' drop':'')} onSubmit={send}
+      onDragOver={e=>{e.preventDefault();setHover(true)}} onDragLeave={()=>setHover(false)}
+      onDrop={e=>{e.preventDefault();setHover(false);open([...e.dataTransfer.files])}}>
+    <button className="icon add" type="button" title="Новая задача с деталями" aria-label="Новая задача" onClick={()=>open()}><Plus/></button>
+    <input id="quick" ref={node} maxLength={300} autoComplete="off" placeholder={speaking?'Слушаю…':'Добавить задачу…'} readOnly={speaking} value={title}
+      onChange={e=>setTitle(e.target.value)} onKeyDown={e=>{if (e.key==='Escape') {setTitle('');node.current.blur()}}}/>
+    <button type="button" className="icon" onClick={()=>open()} aria-label="Выбрать дату и время" title="Дата и время"><CalendarDays/></button>
+    <label className="icon attach" title="Прикрепить файлы"><Paperclip/>
+      <input type="file" multiple aria-label="Прикрепить файлы" onChange={e=>{if(e.target.files.length) open([...e.target.files]);e.target.value=''}}/>
+    </label>
+    <span className="divider"/>
+    <Voice title={title} change={text=>{setTitle(text);node.current?.focus()}} notify={notify} pending={setSpeaking}/>
+    {!speaking && title.trim() && <button className="send" disabled={busy} aria-label="Добавить" title="Добавить (Enter)"><ArrowUp/></button>}
+  </form>
+}
+
+function Attachment({info,remove}) {
+  const [url,setUrl]=useState(null)
+  useEffect(()=>{
+    if (!info.file) return
+    const src = URL.createObjectURL(info.file)
+    setUrl(src)
+    return ()=>URL.revokeObjectURL(src)
+  },[info.file])
+  const src = info.file ? url : '/api/files/' + info.id
+  return <div className="attachment">
+    {/\.(png|jpe?g|gif)$/i.test(info.name) ? <img src={info.file ? url : src+'?preview=true'} alt=""/> : <FileText/>}
+    <a href={src} download={info.name}><span>{info.name}</span><small>{Math.max(1,Math.round(info.size/1024))} КБ</small></a>
+    <a className="icon" href={src} download={info.name} aria-label="Скачать"><Download/></a>
+    <button className="icon" type="button" onClick={remove} aria-label="Убрать файл"><X/></button>
+  </div>
+}
+
+const exceeds = files => files.length>10 || files.reduce((s,f)=>s+f.size,0)>25*1024*1024
+export function Editor({initial,files,lists,today,close,save,remove,busy}) {
+  const [task,setTask] = useState(initial)
+  const [speaking,setSpeaking] = useState(false)
+  const [uploads,setUploads] = useState(files)
+  const [error,setError] = useState('')
+  const [confirm,setConfirm] = useState(false)
+  const update = fields => setTask(prev=>({...prev,...fields}))
+  function append(files) {setUploads(prev=>[...prev,...files])}
+  const invalid = exceeds([...task.files,...uploads])
+  async function submit(e) {
+    e.preventDefault()
+    if (!task.title.trim()) return setError('Введите название задачи')
+    if (!busy && !invalid && !speaking) await save(task,uploads,setError)
+  }
+  if (confirm) return <>
+    <h2>Удалить задачу?</h2>
+    <p>Задача «{task.title}» и все её файлы будут удалены.</p>
+    {error && <p className="error">{error}</p>}
+    <div className="foot"><button className="btn" onClick={()=>setConfirm(false)}>Отмена</button>
+    <button className="btn danger" disabled={busy} onClick={()=>remove('tasks',task,true,setError)}>Удалить</button></div>
+  </>
+  return <form className="editor" onSubmit={submit} onDragOver={e=>e.preventDefault()}
+    onDrop={e=>{e.preventDefault();append([...e.dataTransfer.files])}}>
+    <h2>{task.id?'Задача':'Новая задача'}</h2>
+    <div className="titleinput">
+      <input data-focus required maxLength={300} value={task.title} onChange={e=>update({title:e.target.value})} readOnly={speaking} placeholder={speaking?'Слушаю…':'Название задачи'}/>
+      <Voice title={task.title} change={title=>{update({title});setError('')}} notify={setError} pending={setSpeaking}/>
+    </div>
+    <textarea placeholder="Заметки" maxLength={10000} rows={3} value={task.notes} onChange={e=>update({notes:e.target.value})}/>
+    <div className="fields">
+      <label><span><CalendarDays/>Дата</span><input aria-label="Дата" type="date" value={task.due||''} onChange={e=>update({due:e.target.value||null,...(!e.target.value && {at_time:null})})}/></label>
+      <label><span><Clock3/>Время</span><input aria-label="Время" type="time" value={task.at_time||''} onChange={e=>update({due:task.due||today,at_time:e.target.value||null})}/></label>
+    </div>
+    <div className="shortcuts">
+      <button type="button" onClick={()=>update({due:today})}>Сегодня</button>
+      <button type="button" onClick={()=>update({due:shift(today,1)})}>Завтра</button>
+      <button type="button" onClick={()=>update({due:null,at_time:null})}>Без даты</button>
+    </div>
+    <div className="inline">
+      <select aria-label="Список задач" value={task.list_id||''} onChange={e=>update({list_id:e.target.value||null})}>
+        <option value="">Без списка</option>
+        {lists.map(l=><option key={l.id} value={l.id}>{l.name}</option>)}
+      </select>
+      <button className={'btn'+(task.starred?' starred':'')} type="button" aria-pressed={task.starred} onClick={()=>update({starred:!task.starred})}><Star/>Важно</button>
+    </div>
+    {task.files.map(f=><Attachment key={f.id} info={f} remove={()=>update({files:task.files.filter(x=>x.id!==f.id)})}/>)}
+    {uploads.map((file,i)=><Attachment key={i} info={fileInfo(file)} remove={()=>setUploads(uploads.filter((_,n)=>n!==i))}/>)}
+    <label className="dropzone attach"><Paperclip/>Прикрепить файлы<small>до 25 МБ</small>
+      <input type="file" multiple onChange={e=>{append([...e.target.files]);e.target.value=''}}/>
+    </label>
+    {(error || invalid) && <p className="error" role="alert">{invalid?'Максимум 10 файлов общим размером до 25 МБ':error}</p>}
+    <div className="foot">
+      {task.id && <button className="icon trash" type="button" title="Удалить задачу" aria-label="Удалить задачу" onClick={()=>setConfirm(true)}><Trash2/></button>}
+      <button className="btn" type="button" onClick={close}>Отмена</button>
+      <button className="btn primary" type="submit" disabled={busy||invalid||speaking}>{task.id?'Сохранить':'Добавить'}</button>
+    </div>
+  </form>
+}
+function fileInfo(file) {return {file,name:file.name,size:file.size}}
+
+export function ListEditor({initial={},submit,close,busy}) {
+  const [name,setName]=useState(initial.name||'')
+  const [color,setColor]=useState(initial.color||'blue')
+  const [error,setError]=useState('')
+  const [confirm,setConfirm]=useState(false)
+  const colors = {blue:'Голубой',purple:'Фиолетовый',orange:'Оранжевый',green:'Зелёный',pink:'Розовый',teal:'Бирюзовый'}
+  return <form onSubmit={e=>{e.preventDefault();submit('lists',{...initial,name:name.trim(),color},confirm,setError)}}>
+    <h2>{confirm?'Удалить список?':initial.id?'Изменить список':'Новый список'}</h2>
+    {confirm ? <p>Задачи из списка «{initial.name}» сохранятся без списка.</p> :
+      <>
+        <input data-focus required placeholder="Название списка" maxLength={40} value={name} onChange={e=>setName(e.target.value)}/>
+        <div className="colors">{Object.entries(colors).map(([id,label])=><button key={id} className={id} type="button" aria-label={label} onClick={()=>setColor(id)}>{id===color && <Check/>}</button>)}</div>
+      </>}
+    {error && <p className="error">{error}</p>}
+    <div className="foot">
+      {!confirm && initial.id && <button type="button" className="icon trash" aria-label="Удалить список" onClick={()=>setConfirm(true)}><Trash2/></button>}
+      <button className="btn" type="button" onClick={confirm?()=>setConfirm(false):close}>Отмена</button>
+      <button className={'btn '+(confirm?'danger':'primary')} disabled={busy || (!confirm && !name.trim())}>{confirm?'Удалить':initial.id?'Сохранить':'Создать'}</button>
+    </div>
+  </form>
+}
+

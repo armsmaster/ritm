@@ -1,0 +1,57 @@
+const {chromium}=require('playwright')
+const {randomBytes}=require('node:crypto')
+const {execFileSync}=require('node:child_process')
+const path=require('node:path')
+const assert=require('node:assert/strict')
+;(async()=>{
+ const email='ritm-browser-'+randomBytes(10).toString('hex')+'@example.org'
+ const pwd=randomBytes(18).toString('hex')
+ const cli=(...args)=>execFileSync('docker',['compose','exec','-T','api','python',...args],{cwd:path.resolve(__dirname,'..'),encoding:'utf8'})
+ if (!cli('-c','from accounts import ORIGIN;print(ORIGIN)').trim().match(/^http:\/\/localhost:8090$/)) throw Error('Expected the local test stack')
+ const browser=await chromium.launch({channel:'chrome',headless:true})
+ try {
+ const page=await browser.newPage({viewport:{width:1280,height:800},locale:'ru-RU'})
+ page.setDefaultTimeout(6500)
+ page.on('pageerror',e=>console.log('error',e.message))
+ page.on('response',r=>{if(r.status()>=400)console.log(r.status(),new URL(r.url()).pathname)})
+ const home='http://localhost:8090/'
+ const button=name=>page.getByRole('button',{name,exact:true}).first()
+ await page.goto(home+'?auth=register')
+ await page.fill('input[name=name]','Проверка')
+ await page.fill('input[name=email]',email)
+ await page.fill('input[name=password]',pwd)
+ await button('Зарегистрироваться').click()
+ await page.locator('#quick').waitFor()
+ await page.fill('#quick','Тест синхронизации')
+ await page.locator('#quick').press('Enter')
+ await page.getByText('Тест синхронизации').waitFor()
+ await page.locator('aside .account').click()
+ await button('Выйти').click()
+ await page.locator('aside a.signin').click()
+ await page.fill('input[name=username]',email)
+ await page.fill('input[name=password]',pwd)
+ await button('Войти').click()
+ await page.getByText('Тест синхронизации').waitFor()
+ console.log('Register, quick-add, logout, password sign-in, own tasks: OK')
+ cli('admin.py',email)
+ await page.reload()
+ await button('Администрирование').click()
+ await button('Ссылка для входа').first().click()
+ const link=await page.locator('dialog input[readonly]').inputValue()
+ const anon=await browser.newPage()
+ await anon.goto(link)
+ assert(!anon.url().includes('#login'))
+ await anon.getByRole('button',{name:'Войти в аккаунт'}).click()
+ await anon.getByText('Тест синхронизации').waitFor()
+ console.log('Admin UI and magic link: OK')
+ } finally {
+ await browser.close()
+ cli('-c', `import sys,psycopg
+from accounts import accounts
+mail=sys.argv[1]
+assert mail.startswith("ritm-browser-") and mail.endswith("@example.org")
+for u in accounts("GET",params={"email":mail,"exact":"true"}).json():
+    if u.get("email")==mail: accounts("DELETE","/"+u["id"])
+with psycopg.connect() as db: db.execute("DELETE FROM people WHERE email=%s",(mail,))`, email)
+ }
+})().catch(e=>{console.error(e);process.exit(1)})
