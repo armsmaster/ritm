@@ -1,4 +1,4 @@
-import React, {useState,useEffect,useRef} from 'react'
+import React, {useState,useEffect,useRef,useMemo} from 'react'
 import {createRoot} from 'react-dom/client'
 import {PanelLeftClose, PanelLeftOpen, Search, CalendarDays, CalendarRange, Star, CircleCheckBig,
         Plus, List, SlidersHorizontal, ArrowDownWideNarrow, Check, Download, ChevronsUpDown, Ellipsis, Menu,
@@ -8,7 +8,8 @@ import '@fontsource-variable/manrope'
 import './style.css'
 import './forms.css'
 import './responsive.css'
-import {guest, api, saveTask, change, format, dateKey, shift, blank} from './data'
+import {guest, api, saveTask, change, format, dateKey, shift, blank, monthGrid} from './data'
+import {agenda, dates, monthTasks} from './recurrence'
 import {Auth, Admin, Logo} from './Account'
 import {Editor, ListEditor, Quick, Modal} from './Editor'
 import {TaskList, Month} from './Views'
@@ -24,7 +25,7 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) navigator.serviceWorke
 
 const todayKey = () => dateKey(new Date())
 const sortOptions = ['По дате и времени','Сначала важные','По названию','Сначала новые']
-const filterOptions = ['Все задачи','Важные','С файлами','Без даты','Просроченные','Невыполненные']
+const filterOptions = ['Все задачи','Важные','С файлами','Без даты','Просроченные','Невыполненные','Повторяющиеся']
 const isMac = /Mac/.test(navigator.platform)
 
 function Sidebar({pages,win,go,lists,user,editList,show,install,installed,collapse}) {
@@ -100,6 +101,14 @@ function App() {
   const [picker,setPicker] = useState(null)
   const [filter,setFilter] = useState(0)
   const [sort,setSort] = useState(0)
+  const [historySize,setHistorySize] = useState(90)
+  const plan = useMemo(()=>agenda(state?.tasks||[],today,historySize),[state,today,historySize])
+  const month = day.slice(0,7)
+  const visibleMonth = useMemo(()=>{
+    if (!calendar || !state) return []
+    const {start,end} = monthGrid(month+'-01')
+    return monthTasks(state.tasks,start,end)
+  },[state,calendar,month])
   const [installed,setInstalled] = useState(()=>matchMedia('(display-mode: standalone)').matches || navigator.standalone)
   const timer = useRef()
   const notify = text => {
@@ -158,7 +167,8 @@ function App() {
   if (fatal) return <main className="auth"><Logo/><p>{fatal}</p><button className="btn primary" onClick={()=>location.reload()}>Обновить</button></main>
   if (!state) return <div className="loading"><Logo/></div>
 
-  const {lists,tasks,user} = state
+  const {lists,user} = state
+  const {items:tasks,more} = plan
   const pages = [
     {id:'all',label:'Все задачи',Icon:Layers,match:()=>true},
     {id:'today',label:'Сегодня',Icon:Sun,match:t=>t.due===today},
@@ -172,13 +182,13 @@ function App() {
   const label = calendar && dateScope ? 'Календарь' : list?.name || page?.label || 'Все задачи'
   const match = list ? t=>t.list_id===list.id : page?.match || (()=>true)
   const scoped = tasks.filter(match)
-  const scope = calendar && dateScope ? tasks : scoped
+  const scope = calendar ? (dateScope ? visibleMonth : visibleMonth.filter(match)) : scoped
   const progressScope = calendar ? scope.filter(t=>t.due===day) : scoped
   const completed = progressScope.filter(t=>t.done).length
   const percent = progressScope.length ? completed/progressScope.length*100 : 0
   const timed = t=>(t.due||'9999')+(t.at_time||'24:00')
   const byDate = (a,b)=>timed(a).localeCompare(timed(b))
-  const items = scope.filter(t=>[true,t.starred,t.files.length,!t.due,t.due&&t.due<today&&!t.done,!t.done][filter])
+  const items = scope.filter(t=>[true,t.starred,t.files.length,!t.due,t.due&&t.due<today&&!t.done,!t.done,t.recurrence][filter])
   if (sort!==3) items.sort([byDate,(a,b)=>Number(b.starred)-Number(a.starred)||byDate(a,b),(a,b)=>a.title.localeCompare(b.title,'ru')][sort])
   const defaults = {...blank(calendar?day:win==='future'?shift(today,1):today, list?.id),starred:win==='star'}
 
@@ -191,10 +201,12 @@ function App() {
       if (modal?.kind!=='search') setModal(null)
       if (!task.id) {
         modal?.onSaved?.()
-        if (win==='done' || (!calendar&&!match(task))) go(task.due===today?'today':'all')
-        if (calendar && task.due) setDay(task.due)
+        const first = task.recurrence ? (dates(task.due,task.recurrence,{from:today,limit:1})[0]
+          || dates(task.due,task.recurrence,{limit:1})[0]) : task.due
+        if (win==='done' || (!calendar&&!match({...task,due:first}))) go(first===today?'today':'all')
+        if (calendar && first) setDay(first)
         setFilter(0)
-        notify('Задача добавлена')
+        notify(task.recurrence?'Серия добавлена':'Задача добавлена')
       }
       return true
     } catch(e) {onError(e.message);return false}
@@ -266,13 +278,14 @@ function App() {
         </div>}
         {calendar ? <Month {...props} day={day} select={setDay} add={win==='done'?null:d=>edit({...defaults,due:d})}/> :
           <TaskList key={win} {...props} showDate={win!=='today'} empty={filter?'Нет задач по этому фильтру':win==='done'?'Пока нет выполненных задач':win==='star'?'Отметьте задачу звёздочкой, чтобы добавить сюда':null}/>}
+        {!calendar && !dateScope && more && <button className="clear-samples" onClick={()=>setHistorySize(n=>n+90)}>Показать более ранние повторы</button>}
       </div>
     </main>
     {modal ? <Modal key={modal.kind} close={close} wide={['admin','search'].includes(modal.kind)}>
       {modal.kind==='task' && <Editor {...modal} {...{lists,today,close,save,busy}} remove={manage}/>}
       {modal.kind==='list' && <ListEditor {...modal} close={close} submit={manage} busy={busy}/>}
       {modal.kind==='admin' && <Admin user={user}/>}
-      {modal.kind==='search' && <SearchBox {...{state,edit,today}} update={props.update}/>}
+      {modal.kind==='search' && <SearchBox state={{...state,tasks}} {...{edit,today}} update={props.update}/>}
       {modal.kind==='install' && <InstallGuide/>}
       {modal.kind==='account' && (user ? <>
         <h2>{user.name}</h2><p>{user.email}</p>
@@ -283,12 +296,12 @@ function App() {
         <p>Задачи и файлы хранятся только в этом браузере. Войдите или зарегистрируйтесь, чтобы работать с отдельным личным списком на всех устройствах.</p>
         <a className="btn primary wide" href="/?auth=register">Зарегистрироваться<ArrowRight/></a>
         <a className="btn wide" href="/api/auth/start">Войти в аккаунт</a>
-        {tasks.some(t=>t.sample) && <button className="clear-samples" onClick={()=>show('clear')}>Убрать примеры задач</button>}
+        {state.tasks.some(t=>t.sample) && <button className="clear-samples" onClick={()=>show('clear')}>Убрать примеры задач</button>}
       </>)}
       {modal.kind==='clear' && <>
         <h2>Убрать примеры?</h2><p>Изменённые примеры тоже будут удалены. Добавленные вами задачи останутся.</p>
         <div className="foot"><button className="btn" onClick={close}>Отмена</button>
-          <button className="btn primary" onClick={async()=>{setState(await guest({...state,tasks:tasks.filter(t=>!t.sample)}));close()}}>Убрать</button></div>
+          <button className="btn primary" onClick={async()=>{setState(await guest({...state,tasks:state.tasks.filter(t=>!t.sample)}));close()}}>Убрать</button></div>
       </>}
       {toast}
     </Modal> : toast}

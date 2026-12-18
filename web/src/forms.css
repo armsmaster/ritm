@@ -32,6 +32,40 @@ dialog::backdrop,.scrim {background:#0d282544; backdrop-filter:blur(3px)}
 .shortcuts {gap:14px; width:100%; flex-basis:100%; margin-top:6px}
 .quick .shortcuts {padding-top:10px; border-top:1px solid var(--line)}
 .editor .shortcuts {margin:11px 0 19px}
+.tasktext .recurring {color:var(--green)}
+.tasktext .recurring svg {width:16px;height:16px}
+.series-info {margin:-10px 0 16px;font-size:13px}
+.repeat {margin-bottom:15px}
+.repeat.enabled {padding:13px;border-radius:15px;background:var(--pane);border:1px solid var(--line)}
+.repeat label,.repeat-pick span {display:flex;align-items:center;gap:8px;font-size:14px;font-weight:550}
+.repeat label {justify-content:space-between}
+.repeat-pick svg {width:17px;color:var(--green)}
+.repeat-pick select {width:auto;max-width:73%;min-height:42px;background-color:white;font-weight:450}
+.repeat.enabled .repeat-pick select {color:var(--green);font-weight:550}
+.repeat-days {display:flex;flex-wrap:wrap;gap:5px;margin-top:11px}
+.repeat-days.grid-days {display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}
+.repeat-days button,.repeat-days select {background-color:white;box-shadow:inset 0 0 0 1px #dee7e3;border-radius:9px;min-height:37px;padding:5px 9px;font-size:13px;font-weight:500}
+.repeat-days.grid-days button {padding-inline:0;min-width:0}
+.repeat-days.grid-days .last-day {grid-column:span 4}
+.repeat-days button:hover {background:var(--tint)}
+.repeat-days button[aria-pressed=true] {background:var(--green);color:white;box-shadow:none}
+.repeat-days select {flex:1;min-width:106px;max-width:138px;padding-right:30px;border:0}
+.repeat small {display:block;margin-top:6px;color:#61736e;font-size:12px;line-height:1.45}
+.repeat-until,.repeat-interval {margin-top:12px}
+.repeat input {width:auto;max-width:62%;min-height:40px;padding:8px 10px;font-weight:450}
+.repeat-interval input {width:90px}
+.repeat-preview {display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;border-top:1px solid #dfe8e4;margin-top:12px;padding-top:11px;font-size:13px;line-height:1.5;color:#536560}
+.repeat-preview strong {color:var(--green);font-weight:550}
+.repeat-actions {display:grid;gap:10px}
+.editor .foot {position:sticky;bottom:-1px;padding:13px 0 15px;margin:7px 0 -15px;background:white;z-index:1}
+@container (max-width:390px) {
+  .repeat-pick {flex-direction:column;align-items:stretch !important}
+  .repeat-pick select {max-width:100%;width:100%}
+  .repeat.enabled {padding:10px}
+  .repeat-days.grid-days {gap:3px}
+  .repeat label {font-size:13px}
+  .repeat input {padding-inline:6px}
+}
 .shortcuts [role=group] {display:flex; gap:6px; min-width:0}
 .shortcuts button {gap:6px; padding:7px 10px; min-height:33px; border-radius:9px; color:#536560; background:#f4f6f5; font-size:13px; font-weight:500; line-height:1.2}
 .shortcuts button:hover {background:#e9eeeb}

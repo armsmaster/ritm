@@ -88,6 +88,33 @@ def run():
             ok(c.delete('/api/lists/'+lid))
             assert ok(c.get('/api/state')).json()['tasks'][0]['list_id'] is None
             print('files, list ownership, isolation, revision checks: OK')
+            rule = {'kind':'quarter_workday','days':[1,3,-1],'until':'2029-01-01'}
+            payload = {'title':'Квартальная сверка','due':'2027-01-01','recurrence':rule}
+            for invalid in [
+                dict(payload,due=None), dict(payload,done=True),
+                dict(payload,recurrence=dict(rule,until='2026-12-31')),
+                dict(payload,recurrence=dict(rule,days=[67])),
+                dict(payload,recurrence={'kind':'weekly','days':[0,1]}),
+                dict(payload,recurrence={'kind':'monthly','days':[]}),
+                dict(payload,recurrence={'kind':'interval','interval':0}),
+                dict(payload,recurrence={'kind':'daily','states':{'2027-02-30':'done'}}),
+            ]:
+                ok(c.post('/api/tasks',data={'data':json.dumps(invalid)}),422)
+            series = ok(c.post('/api/tasks',data={'data':json.dumps(payload)},
+                               files={'uploads':('plan.txt',b'one file')})).json()
+            series_url = '/api/tasks/'+series['id']
+            assert series['recurrence']['days']==[1,3,-1] and not series['done']
+            states = {'2027-01-01':'done','2027-01-05':'skip'}
+            update = dict(series,recurrence=dict(rule,states=states),keep=[series['files'][0]['id']])
+            ok(admin.put(series_url,data={'data':json.dumps(update)}),409)
+            ok(c.put(series_url,data={'data':json.dumps(update)}))
+            ok(c.put(series_url,data={'data':json.dumps(update)}),409)
+            saved = next(t for t in ok(c.get('/api/state')).json()['tasks'] if t['id']==series['id'])
+            assert saved['recurrence']['states']==states and saved['files']==series['files']
+            assert ok(admin.get('/api/state')).json()['tasks']==[]
+            ok(c.delete(series_url))
+            assert len(ok(c.get('/api/state')).json()['tasks'])==1
+            print('series, exceptions, shared files, conflicts and validation: OK')
             ok(c.post('/api/auth/logout'))
             ok(c.get('/api/state'),401)
             assert auth(c,email,pwd)==email

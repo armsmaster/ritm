@@ -1,6 +1,7 @@
 import React, {useState} from 'react'
-import {CalendarDays, ChevronLeft, ChevronRight, ChevronDown, Clock3, Star, Paperclip, Check, Plus, NotebookText} from 'lucide-react'
-import {asDate, dateKey, shift, format} from './data'
+import {CalendarDays, ChevronLeft, ChevronRight, ChevronDown, Clock3, Star, Paperclip, Check, Plus, NotebookText, Repeat2} from 'lucide-react'
+import {asDate, dateKey, shift, format, monthGrid} from './data'
+import {mark,patterns} from './recurrence'
 
 export function StarButton({active, toggle}) {
   return <button type="button" className={'icon star'+(active?' starred':'')} onClick={toggle}
@@ -11,22 +12,26 @@ function Row({task,lists,today,showDate,edit,update}) {
   const list = lists.find(l=>l.id===task.list_id)
   const dated = showDate && task.due
   return <div className={'row'+(task.done?' done':'')}>
-    <button className="check" role="checkbox" aria-checked={task.done} aria-label={task.title} onClick={()=>update({...task,done:!task.done})}><Check/></button>
+    <button className="check" role="checkbox" aria-checked={task.done} aria-label={task.title}
+      onClick={()=>update(task.series ? mark(task,task.done?null:'done') : {...task,done:!task.done})}><Check/></button>
     <button className="task" onClick={()=>edit(task)}>
       <span className="tasktext"><span>{task.title}</span>
+        {task.series && <small className="recurring" title={patterns[task.recurrence.kind]}><Repeat2 aria-label="Повторяется"/></small>}
         {task.notes && <NotebookText size={15}/>}
         {!!task.files.length && <small><Paperclip/>{task.files.length}</small>}
       </span>
       <span className="meta">
         {(dated || task.at_time) && <span className={'when'+(task.due<today && task.due && !task.done?' overdue':'')}>
           {dated ? <CalendarDays/> : <Clock3/>}
-          {dated && (task.due===today?'Сегодня':task.due===shift(today,1)?'Завтра':format(task.due,{day:'numeric',month:'short'}))}
+          {dated && (task.due===today?'Сегодня':task.due===shift(today,1)?'Завтра':format(task.due,{
+            day:'numeric',month:'short',year:task.due.slice(0,4)===today.slice(0,4)?undefined:'numeric'
+          }))}
           {task.at_time && ' '+task.at_time}
         </span>}
         <span className="category">{list && <span className={'tag '+list.color}><i/>{list.name}</span>}</span>
       </span>
     </button>
-    <StarButton active={task.starred} toggle={()=>update({...task, starred:!task.starred})}/>
+    <StarButton active={task.starred} toggle={()=>update({...(task.series || task), starred:!task.starred})}/>
   </div>
 }
 
@@ -41,7 +46,7 @@ export function TaskList({items,empty,...props}) {
         <button className="sectionheading" aria-expanded={!fold[name]} onClick={()=>setFold({...fold,[name]:!fold[name]})}>
           <ChevronDown className={fold[name]?'folded':''}/>{name}<small>{tasks.length}</small>
         </button>
-        {!fold[name] && tasks.map(t=><Row key={t.id} task={t} {...props}/>)}
+        {!fold[name] && tasks.map(t=><Row key={t.id+':'+t.due} task={t} {...props}/>)}
       </section>
     )}
   </>
@@ -49,7 +54,7 @@ export function TaskList({items,empty,...props}) {
 
 export function Month({day,select,items,lists,today,edit,add,update}) {
   const first = day.slice(0,8)+'01'
-  const start = shift(first,-((asDate(first).getDay()+6)%7))
+  const {start,length} = monthGrid(day)
   const month = day.slice(0,7)
   const byDate = {}
   for(const item of items) (byDate[item.due] ||= []).push(item)
@@ -67,7 +72,7 @@ export function Month({day,select,items,lists,today,edit,add,update}) {
     </div>
     <div className="grid">
       {['Пн','Вт','Ср','Чт','Пт','Сб','Вс'].map(label=><div className="weekday" key={label}>{label}</div>)}
-      {Array.from({length:shift(start,35).startsWith(month)?42:35},(_,i)=>{
+      {Array.from({length},(_,i)=>{
         const date = shift(start,i)
         const events = byDate[date]||[]
         return <button className={'cell'+(date===day?' selected':'')+(date===today?' today':'')+(!date.startsWith(month)?' outside':'')} key={date}

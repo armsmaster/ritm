@@ -2,7 +2,7 @@
   "name": "ritm-browser-tests",
   "private": true,
   "scripts": {
-    "test": "node install.cjs && node ui.cjs && node auth.cjs",
+    "test": "node --test recurrence.test.mjs && node install.cjs && node ui.cjs && node recurring.cjs && node auth.cjs",
     "voice": "node voice.cjs"
   },
   "devDependencies": {"playwright":"1.66.1"}

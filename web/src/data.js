@@ -1,10 +1,16 @@
-export const dateKey = d => [d.getFullYear(), pad(d.getMonth() + 1), pad(d.getDate())].join('-')
+export const dateKey = d => [String(d.getFullYear()).padStart(4,'0'), pad(d.getMonth() + 1), pad(d.getDate())].join('-')
 const pad = n => String(n).padStart(2, '0')
 export const asDate = day => new Date(day + 'T12:00:00')
 export function shift(day, n) {
   const d = asDate(day)
   d.setDate(d.getDate() + n)
   return dateKey(d)
+}
+export function monthGrid(day) {
+  const first = day.slice(0,8)+'01'
+  const start = shift(first,-((asDate(first).getDay()+6)%7))
+  const length = shift(start,35).startsWith(day.slice(0,7)) ? 42 : 35
+  return {start,length,end:shift(start,length-1)}
 }
 export function format(day, opts = { day:'numeric', month:'long' }) {
   if (!day) return 'Без даты'
@@ -13,7 +19,7 @@ export function format(day, opts = { day:'numeric', month:'long' }) {
 }
 export const uid = () => crypto.getRandomValues(new Uint32Array(4)).join('-')
 export const blank = (day, list) => ({
-  title:'', notes:'', list_id:list || null, due:day, at_time:null, starred:false, done:false, files:[]
+  title:'', notes:'', list_id:list || null, due:day, at_time:null, starred:false, done:false, files:[], recurrence:null
 })
 
 function example() {

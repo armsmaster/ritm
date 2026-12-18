@@ -13,7 +13,8 @@ from fastapi import Body, FastAPI, Depends, File, Form, HTTPException, Request, 
 from vosk import KaldiRecognizer, Model, SetLogLevel
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, Field, ValidationError
+from psycopg.types.json import Jsonb
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
 from accounts import ORIGIN, pool, router, user
 
@@ -90,7 +91,7 @@ def health():
 
 
 READ = """
-    SELECT t.id, t.title, t.notes, t.due, t.at_time, t.list_id, t.done, t.starred, t.rev,
+    SELECT t.id, t.title, t.notes, t.due, t.at_time, t.list_id, t.done, t.starred, t.rev, t.recurrence,
         COALESCE((SELECT json_agg(json_build_object('id', f.id, 'name', f.name,
                           'size', octet_length(f.content)) ORDER BY f.created_at)
                   FROM files f WHERE f.task_id=t.id),'[]') AS files
@@ -136,6 +137,33 @@ def delete_list(lid: UUID, me=Depends(user)):
     return {"ok": True}
 
 
+class Recurrence(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    kind: Literal["daily", "interval", "workdays", "weekly", "monthly", "month_workday", "quarter_workday"]
+    interval: int = Field(default=1, ge=1, le=365, strict=True)
+    days: list[Annotated[int, Field(strict=True)]] = Field(default_factory=list, max_length=67)
+    until: dt.date | None = None
+    states: dict[dt.date, Literal["done", "skip"]] = Field(default_factory=dict)
+
+    @model_validator(mode="after")
+    def valid_days(self):
+        # ISO weekdays, calendar dates or ordinal working days. -1 means last.
+        limits = {"weekly": 7, "monthly": 31, "month_workday": 23, "quarter_workday": 66}
+        limit = limits.get(self.kind)
+        if limit:
+            allowed = set(range(1, limit + 1))
+            if self.kind != "weekly":
+                allowed.add(-1)
+            if not self.days or not set(self.days) <= allowed or len(set(self.days)) != len(self.days):
+                raise ValueError("Invalid selection")
+        elif self.days:
+            raise ValueError("Unexpected days")
+        if self.kind != "interval" and self.interval != 1:
+            raise ValueError("Unexpected interval")
+        return self
+
+
 class Task(BaseModel):
     title: str = Field(min_length=1, max_length=300)
     notes: str = Field(default="", max_length=10000)
@@ -144,6 +172,7 @@ class Task(BaseModel):
     list_id: UUID | None = None
     starred: bool = False
     done: bool = False
+    recurrence: Recurrence | None = None
     rev: int = 0
     keep: list[UUID] = Field(default_factory=list, max_length=10)
 
@@ -161,22 +190,28 @@ def save_task(data: Annotated[str, Form()], uploads: Annotated[list[UploadFile] 
         raise HTTPException(422, "Проверьте поля задачи")
     if not task.title.strip() or (task.at_time and not task.due):
         raise HTTPException(400, "Укажите название задачи и дату для времени")
+    rule = task.recurrence
+    if rule and (not task.due or task.done or (rule.until and rule.until < task.due)):
+        raise HTTPException(422, "Проверьте даты и параметры повтора")
     uploads = uploads or []
     if len(uploads) + len(task.keep) > 10:
         raise HTTPException(413, "Можно прикрепить до 10 файлов")
     uid = me["id"]
-    values = (task.title.strip(), task.notes, task.due, task.at_time, task.list_id, task.starred, task.done, uid)
+    recurrence = Jsonb(rule.model_dump(mode="json")) if rule else None
+    values = (task.title.strip(), task.notes, task.due, task.at_time, task.list_id,
+              task.starred, task.done, recurrence, uid)
     with pool.connection() as db:
         if tid is None:
             tid = db.execute("""
-                INSERT INTO tasks(title,notes,due,at_time,list_id,starred,done,owner)
-                VALUES (%s,%s,%s,%s,%s,%s,%s,%s) RETURNING id
+                INSERT INTO tasks(title,notes,due,at_time,list_id,starred,done,recurrence,owner)
+                VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING id
             """, values).fetchone()["id"]
         else:
             row = db.execute("""
-                UPDATE tasks SET title=%s,notes=%s,due=%s,at_time=%s,list_id=%s,starred=%s,done=%s,rev=rev+1
-                WHERE owner=%s AND id=%s AND rev=%s RETURNING id
-            """, (*values, tid, task.rev)).fetchone()
+                UPDATE tasks SET title=%s,notes=%s,due=%s,at_time=%s,list_id=%s,starred=%s,done=%s,
+                                 recurrence=%s,rev=rev+1
+                WHERE owner=%s AND id=%s AND rev=%s AND (recurrence IS NULL OR %s) RETURNING id
+            """, (*values, tid, task.rev, "recurrence" in task.model_fields_set)).fetchone()
             if not row:
                 raise HTTPException(409, "Задача изменилась. Откройте её заново")
             db.execute("DELETE FROM files WHERE task_id=%s AND NOT (id=ANY(%s::uuid[]))", (tid, task.keep))

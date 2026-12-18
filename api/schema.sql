@@ -44,6 +44,8 @@ CREATE TABLE IF NOT EXISTS tasks (
         REFERENCES lists(owner,id) ON DELETE SET NULL (list_id)
 );
 CREATE INDEX IF NOT EXISTS tasks_owner ON tasks(owner);
+-- One row per series. Only dates explicitly completed or skipped take space.
+ALTER TABLE tasks ADD COLUMN IF NOT EXISTS recurrence jsonb;
 CREATE TABLE IF NOT EXISTS files (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     task_id uuid NOT NULL REFERENCES tasks ON DELETE CASCADE,

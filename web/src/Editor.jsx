@@ -1,7 +1,9 @@
 import React, {useEffect,useRef,useState} from 'react'
-import {X, Star, Trash2, Paperclip, FileText, Download, Check, CalendarDays, Calendar1, CalendarOff, Clock3, Sunrise, Sun, Sunset, Plus, ArrowUp} from 'lucide-react'
+import {X, Star, Trash2, Paperclip, FileText, Download, Check, CalendarDays, Calendar1, CalendarOff, Clock3, Sunrise, Sun, Sunset, Plus, ArrowUp, Repeat2} from 'lucide-react'
 import { format, shift } from './data'
 import { Voice } from './Voice'
+import { Repeat } from './Repeat'
+import { dates, mark, newRule } from './recurrence'
 
 export function Modal({children, close, wide=false, label='Диалог'}) {
   const ref = useRef()
@@ -30,8 +32,8 @@ const timeChoices = [
 function Schedule({task,today,baseDay,update,disabled}) {
   const tomorrow = shift(today,1)
   const dates = [['Сегодня',today,CalendarDays],['Завтра',tomorrow,Calendar1]]
-  if (!baseDay) dates.push(['Без даты',null,CalendarOff])
-  else if (baseDay!==today && baseDay!==tomorrow) {
+  if (!baseDay && !task.recurrence) dates.push(['Без даты',null,CalendarOff])
+  else if (baseDay && baseDay!==today && baseDay!==tomorrow) {
     dates.push([format(baseDay,{day:'numeric',month:'short'}),baseDay,CalendarDays])
   }
   return <div className="shortcuts">
@@ -80,6 +82,8 @@ export function Quick({defaults,today,edit,save,notify,busy}) {
     <input id="quick" ref={node} maxLength={300} autoComplete="off" placeholder={speaking?'Слушаю…':'Добавить задачу…'} readOnly={speaking||busy} value={title}
       onChange={e=>setTitle(e.target.value)} onKeyDown={e=>{if (e.key==='Escape') {reset();node.current.blur()}}}/>
     <button type="button" className="icon" onClick={()=>open()} aria-label="Выбрать дату и время" title="Дата и время"><CalendarDays/></button>
+    <button type="button" className="icon" disabled={busy||speaking} aria-label="Настроить повтор" title="Настроить повтор"
+      onClick={()=>edit({...task,recurrence:newRule('daily',task.due)},[],reset)}><Repeat2/></button>
     <label className="icon attach" title="Прикрепить файлы"><Paperclip/>
       <input type="file" multiple aria-label="Прикрепить файлы" onChange={e=>{if(e.target.files.length) open([...e.target.files]);e.target.value=''}}/>
     </label>
@@ -109,39 +113,58 @@ function Attachment({info,remove}) {
 
 const exceeds = files => files.length>10 || files.reduce((s,f)=>s+f.size,0)>25*1024*1024
 export function Editor({initial,files,lists,today,close,save,remove,busy}) {
-  const [task,setTask] = useState(initial)
+  const [task,setTask] = useState(initial.series || initial)
   const [speaking,setSpeaking] = useState(false)
   const [uploads,setUploads] = useState(files)
   const [error,setError] = useState('')
   const [confirm,setConfirm] = useState(false)
-  const update = fields => setTask(prev=>({...prev,...fields}))
+  const update = fields => {setError('');setTask(prev=>({...prev,...fields}))}
   function append(files) {setUploads(prev=>[...prev,...files])}
   const invalid = exceeds([...task.files,...uploads])
   async function submit(e) {
     e.preventDefault()
     if (!task.title.trim()) return setError('Введите название задачи')
+    if (task.recurrence && !dates(task.due,task.recurrence,{limit:1}).length)
+      return setError('Проверьте дату начала, окончание и выбранные дни повтора')
     if (!busy && !invalid && !speaking) await save(task,uploads,setError)
   }
+  if (confirm==='choose') {
+    const skipped = mark(initial,'skip')
+    const remaining = dates(skipped.due,skipped.recurrence,{limit:1}).length>0
+    return <>
+      <h2>Удалить повтор?</h2>
+      <p>{remaining ? 'Можно пропустить только '+format(initial.due,{day:'numeric',month:'long',year:'numeric'})+' или удалить всю серию «'+initial.title+'».'
+        : 'Это единственная дата в серии «'+initial.title+'». При удалении серии будут удалены и её файлы.'}</p>
+      {error && <p className="error">{error}</p>}
+      <div className="repeat-actions">
+        {remaining && <button className="btn primary" disabled={busy} onClick={()=>save(skipped,[],setError)}>Только этот повтор</button>}
+        <button className="btn" disabled={busy} onClick={()=>setConfirm('all')}>Удалить всю серию</button>
+        <button className="btn" disabled={busy} onClick={()=>setConfirm(false)}>Отмена</button>
+      </div>
+    </>
+  }
   if (confirm) return <>
-    <h2>Удалить задачу?</h2>
-    <p>Задача «{task.title}» и все её файлы будут удалены.</p>
+    <h2>{initial.series?'Удалить всю серию?':'Удалить задачу?'}</h2>
+    <p>{initial.series?'Все повторы, отметки о выполнении и файлы серии «'+initial.title+'» будут удалены.':'Задача «'+task.title+'» и все её файлы будут удалены.'}</p>
     {error && <p className="error">{error}</p>}
     <div className="foot"><button className="btn" onClick={()=>setConfirm(false)}>Отмена</button>
     <button className="btn danger" disabled={busy} onClick={()=>remove('tasks',task,true,setError)}>Удалить</button></div>
   </>
   return <form className="editor" onSubmit={submit} onDragOver={e=>e.preventDefault()}
     onDrop={e=>{e.preventDefault();append([...e.dataTransfer.files])}}>
-    <h2>{task.id?'Задача':'Новая задача'}</h2>
+    <h2>{initial.series?'Повторяющаяся задача':task.id?'Задача':'Новая задача'}</h2>
+    {initial.series && <p className="series-info">Изменения применятся ко всей серии. Выполнение отмечается отдельно для каждой даты.</p>}
     <div className="titleinput">
       <input data-focus required maxLength={300} value={task.title} onChange={e=>update({title:e.target.value})} readOnly={speaking} placeholder={speaking?'Слушаю…':'Название задачи'}/>
       <Voice title={task.title} change={title=>{update({title});setError('')}} notify={setError} pending={setSpeaking}/>
     </div>
     <textarea placeholder="Заметки" maxLength={10000} rows={3} value={task.notes} onChange={e=>update({notes:e.target.value})}/>
     <div className="fields">
-      <label><span><CalendarDays/>Дата</span><input aria-label="Дата" type="date" value={task.due||''} onChange={e=>update({due:e.target.value||null,...(!e.target.value && {at_time:null})})}/></label>
+      <label><span><CalendarDays/>{task.recurrence?'Начало серии':'Дата'}</span><input aria-label={task.recurrence?'Начало серии':'Дата'} type="date" required={!!task.recurrence} max="9999-12-31" value={task.due||''} onChange={e=>update({due:e.target.value||null,...(!e.target.value && {at_time:null})})}/></label>
       <label><span><Clock3/>Время</span><input aria-label="Время" type="time" value={task.at_time||''} onChange={e=>update({due:task.due||today,at_time:e.target.value||null})}/></label>
     </div>
     <Schedule task={task} today={today} update={update} disabled={busy}/>
+    <Repeat {...{task,initial,today,update}}/>
     <div className="inline">
       <select aria-label="Список задач" value={task.list_id||''} onChange={e=>update({list_id:e.target.value||null})}>
         <option value="">Без списка</option>
@@ -156,7 +179,7 @@ export function Editor({initial,files,lists,today,close,save,remove,busy}) {
     </label>
     {(error || invalid) && <p className="error" role="alert">{invalid?'Максимум 10 файлов общим размером до 25 МБ':error}</p>}
     <div className="foot">
-      {task.id && <button className="icon trash" type="button" title="Удалить задачу" aria-label="Удалить задачу" onClick={()=>setConfirm(true)}><Trash2/></button>}
+      {task.id && <button className="icon trash" type="button" title="Удалить задачу" aria-label="Удалить задачу" onClick={()=>setConfirm(initial.series?'choose':'all')}><Trash2/></button>}
       <button className="btn" type="button" onClick={close}>Отмена</button>
       <button className="btn primary" type="submit" disabled={busy||invalid||speaking}>{task.id?'Сохранить':'Добавить'}</button>
     </div>

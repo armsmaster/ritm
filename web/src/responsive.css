@@ -50,7 +50,7 @@
   .listlink .more {opacity:1}
   .cell {min-height:76px}
   .task {gap:10px}
-  .meta {gap:12px}
+  .meta {gap:6px 12px;max-width:100%;flex-wrap:wrap}
   .category {width:93px}
   .star {margin-left:0}
 }
